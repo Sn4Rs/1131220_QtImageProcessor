@@ -1,6 +1,10 @@
 #include "imageprocessor.h"
 #include "ui_imageprocessor.h"
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QFileDialog>
+#include <QSlider>
+#include <QVBoxLayout>
 #include <Qdebug>
 
 ImageProcessor::ImageProcessor(QWidget *parent)
@@ -54,6 +58,20 @@ void ImageProcessor::createActions()
     sizeMinus->setShortcut(tr("ctrl+["));
     connect(sizeMinus,&QAction::triggered,this,&ImageProcessor::shrinkImg);
 
+    mirrorHorizontalAction = new QAction(QStringLiteral("Mirror Horizontally"), this);
+    connect(mirrorHorizontalAction, &QAction::triggered, this, &ImageProcessor::mirrorHorizontal);
+
+    mirrorVerticalAction = new QAction(QStringLiteral("Mirror Vertically"), this);
+    connect(mirrorVerticalAction, &QAction::triggered, this, &ImageProcessor::mirrorVertical);
+
+    rotateClockwiseAction = new QAction(QStringLiteral("Rotate 90 Degrees Clockwise"), this);
+    connect(rotateClockwiseAction, &QAction::triggered, this, &ImageProcessor::rotateClockwise);
+
+    rotateCounterClockwiseAction = new QAction(QStringLiteral("Rotate 90 Degrees Counterclockwise"), this);
+    connect(rotateCounterClockwiseAction, &QAction::triggered, this, &ImageProcessor::rotateCounterClockwise);
+
+    rotateCustomAction = new QAction(QStringLiteral("Rotate by Custom Angle..."), this);
+    connect(rotateCustomAction, &QAction::triggered, this, &ImageProcessor::rotateCustom);
 
 };
 void ImageProcessor::createMenus()
@@ -63,6 +81,14 @@ void ImageProcessor::createMenus()
     fileMenu->addAction(exitAction);
     fileMenu->addAction(sizePlus);
     fileMenu->addAction(sizeMinus);
+
+    QMenu *transformMenu = menuBar()->addMenu(QStringLiteral("Transform"));
+    transformMenu->addAction(mirrorHorizontalAction);
+    transformMenu->addAction(mirrorVerticalAction);
+    transformMenu->addSeparator();
+    transformMenu->addAction(rotateClockwiseAction);
+    transformMenu->addAction(rotateCounterClockwiseAction);
+    transformMenu->addAction(rotateCustomAction);
 };
 void ImageProcessor::createToolbars()
 {
@@ -70,6 +96,12 @@ void ImageProcessor::createToolbars()
     fileTool->addAction(openFileAction);
     fileTool->addAction(sizePlus);
     fileTool->addAction(sizeMinus);
+    fileTool->addSeparator();
+    fileTool->addAction(mirrorHorizontalAction);
+    fileTool->addAction(mirrorVerticalAction);
+    fileTool->addAction(rotateClockwiseAction);
+    fileTool->addAction(rotateCounterClockwiseAction);
+    fileTool->addAction(rotateCustomAction);
 };
 void ImageProcessor::loadFile(QString filename)
 {
@@ -99,6 +131,82 @@ void ImageProcessor::showOpenFile()
     }
 
 };
+
+void ImageProcessor::setTransformedImage(const QImage &transformedImage)
+{
+    if (transformedImage.isNull()) return;
+
+    original = transformedImage;
+    img = original.scaled(original.size() * scaleFactor, Qt::KeepAspectRatio);
+    imgWin->setPixmap(QPixmap::fromImage(img));
+}
+
+void ImageProcessor::mirrorHorizontal()
+{
+    if (!original.isNull()) setTransformedImage(original.mirrored(true, false));
+}
+
+void ImageProcessor::mirrorVertical()
+{
+    if (!original.isNull()) setTransformedImage(original.mirrored(false, true));
+}
+
+void ImageProcessor::rotateClockwise()
+{
+    if (original.isNull()) return;
+
+    QTransform transform;
+    transform.rotate(90);
+    setTransformedImage(original.transformed(transform, Qt::SmoothTransformation));
+}
+
+void ImageProcessor::rotateCounterClockwise()
+{
+    if (original.isNull()) return;
+
+    QTransform transform;
+    transform.rotate(-90);
+    setTransformedImage(original.transformed(transform, Qt::SmoothTransformation));
+}
+
+void ImageProcessor::rotateCustom()
+{
+    if (original.isNull()) return;
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(QStringLiteral("Rotate Image"));
+
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *angleLabel = new QLabel(QStringLiteral("Angle: 0 degrees"), &dialog);
+    auto *angleSlider = new QSlider(Qt::Horizontal, &dialog);
+    angleSlider->setRange(-180, 180);
+    angleSlider->setValue(0);
+    auto *buttons = new QDialogButtonBox(
+        QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    layout->addWidget(angleLabel);
+    layout->addWidget(angleSlider);
+    layout->addWidget(buttons);
+
+    connect(angleSlider, &QSlider::valueChanged, &dialog, [this, angleLabel](int angle) {
+        angleLabel->setText(QStringLiteral("Angle: %1 degrees").arg(angle));
+        QTransform transform;
+        transform.rotate(angle);
+        const QImage preview = original.transformed(transform, Qt::SmoothTransformation);
+        imgWin->setPixmap(QPixmap::fromImage(
+            preview.scaled(preview.size() * scaleFactor, Qt::KeepAspectRatio)));
+    });
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+
+    if (dialog.exec() != QDialog::Accepted) {
+        imgWin->setPixmap(QPixmap::fromImage(img));
+        return;
+    }
+
+    QTransform transform;
+    transform.rotate(angleSlider->value());
+    setTransformedImage(original.transformed(transform, Qt::SmoothTransformation));
+}
 
 void ImageProcessor::enlargeImg()
 {

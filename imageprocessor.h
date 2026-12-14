@@ -10,6 +10,7 @@
 #include <QPixmap>
 #include <QHBoxLayout>
 #include <QToolBar>
+#include <QTransform>
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
@@ -32,7 +33,13 @@ public:
     void shrinkImg();
 private slots:
     void showOpenFile();
+    void mirrorHorizontal();
+    void mirrorVertical();
+    void rotateClockwise();
+    void rotateCounterClockwise();
+    void rotateCustom();
 private:
+    void setTransformedImage(const QImage &transformedImage);
     Ui::ImageProcessor *ui;
     QWidget     *central;
     QMenu       *fileMenu;
@@ -43,6 +50,11 @@ private:
     QAction     *exitAction;
     QAction     *sizePlus;
     QAction     *sizeMinus;
+    QAction     *mirrorHorizontalAction;
+    QAction     *mirrorVerticalAction;
+    QAction     *rotateClockwiseAction;
+    QAction     *rotateCounterClockwiseAction;
+    QAction     *rotateCustomAction;
     QLabel      *imgWin;
     QString     *fileName;
     QHBoxLayout *mainlay;
